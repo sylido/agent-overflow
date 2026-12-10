@@ -7,6 +7,7 @@
   import { onDestroy } from 'svelte';
   import type { ThreadPane } from '../../stores/thread.svelte';
   import { subscribeJumpHints, trackSidebarJumpRows } from '../../stores/keyboardModifiers.svelte';
+  import { noteFocusedThread } from '../../stores/sidebarThreadOrder';
   import {
     getSidebarShownWidth,
     isSidebarCollapsed,
@@ -48,6 +49,8 @@
   // (HMR, tests) don't duplicate listeners.
   const releaseJumpHints = subscribeJumpHints();
   onDestroy(releaseJumpHints);
+  // Opening another thread ends a group header's pick for the numbered jumps.
+  $effect(() => noteFocusedThread(pane?.thread?.id ?? null));
   // The linked tickets' marks read their projects' status groups.
   $effect(() => keepLinkedThreadSetups());
   onDestroy(releaseLinkedThreadSetups);

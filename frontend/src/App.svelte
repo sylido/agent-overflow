@@ -127,7 +127,7 @@ import BackgroundKillConfirmationHost from './lib/components/composer/Background
   import { warmHighlightTables } from './lib/stores/syntaxSpans';
   import { dispatchTextEditing } from './lib/utils/textEditingKeymap';
   import { installExternalLinkDelegate } from './lib/stores/externalLinks';
-  import { sidebarJumpThreadIds } from './lib/components/sidebar/sidebarListing';
+  import { sidebarJumpThreadIds, unfoldPickedJumpGroup } from './lib/components/sidebar/sidebarListing';
   import { setAppShellWidth } from './lib/stores/layoutMetrics.svelte';
   import DiagramInteractionHost from './lib/components/chat/DiagramInteractionHost.svelte';
   import ImageMenuHost from './lib/components/chat/ImageMenuHost.svelte';
@@ -287,7 +287,13 @@ import BackgroundKillConfirmationHost from './lib/components/composer/Background
   }
 
   function requestThreadJump(index: number): void {
-    const ids = sidebarJumpThreadIds(sidebarPane, getSettings().groupAwareThreadJump);
+    void jumpToSidebarThread(index);
+  }
+
+  async function jumpToSidebarThread(index: number): Promise<void> {
+    const groupAware = getSettings().groupAwareThreadJump;
+    if (groupAware) await unfoldPickedJumpGroup();
+    const ids = sidebarJumpThreadIds(sidebarPane, groupAware);
     const targetId = ids[index - 1];
     if (!targetId) return;
     const thread = getThreadById(targetId);

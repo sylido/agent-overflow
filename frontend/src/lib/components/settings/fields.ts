@@ -275,9 +275,9 @@ const STATIC_FIELDS = [
   {
     id: 'sidebar.group-jump',
     section: 'sidebar',
-    label: 'Number jumps stay in the group',
-    hint: "While the open thread is in a group, the numbered thread jumps go to that group's threads.",
-    keywords: ['shortcut', 'keyboard', 'ctrl', 'number', 'jump', 'group'],
+    label: 'Thread Group Quick Switch',
+    hint: "Ctrl+1..9 switch between the threads of the selected group: the group header you clicked, or the open thread's group.",
+    keywords: ['shortcut', 'keyboard', 'ctrl', 'number', 'jump', 'group', 'quick switch', 'thread group'],
   },
   {
     id: 'sidebar.project-order',

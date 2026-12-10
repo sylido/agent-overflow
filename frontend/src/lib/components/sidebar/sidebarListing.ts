@@ -8,11 +8,18 @@ import { threadGroupBackend } from '../../transport/entityIndex';
 import { hiddenAssistantThread } from '../../stores/assistants.svelte';
 import { threadMachine, unreachableThreadMachineName } from '../../stores/attachedBackends.svelte';
 import { isCompactLayout } from '../../stores/layoutMode.svelte';
-import { getProjectSortMode, isSidebarSectionShown, type ProjectSortMode } from '../../stores/sidebar.svelte';
+import { tick } from 'svelte';
+import {
+  getProjectSortMode,
+  isGroupExpanded,
+  isSidebarSectionShown,
+  toggleGroup,
+  type ProjectSortMode,
+} from '../../stores/sidebar.svelte';
 import { catalogTreeListed } from '../../stores/sidebarCatalogs';
 import { sidebarBackendVisible, sidebarDeviceFilterActive, sidebarThreadVisible } from '../../stores/sidebarDevices.svelte';
 import { isSidebarCollapsed } from '../../stores/sidebarLayout.svelte';
-import { getSidebarJumpThreadIds, SIDEBAR_JUMP_LIMIT } from '../../stores/sidebarThreadOrder';
+import { getPickedJumpGroup, getSidebarJumpThreadIds, SIDEBAR_JUMP_LIMIT } from '../../stores/sidebarThreadOrder';
 import { getThreadFilterQuery } from '../../stores/threadFilter.svelte';
 import { getThreadGroups } from '../../stores/threadGroups.svelte';
 import { getThreadLiveActivityAt, getThreads } from '../../stores/threads.svelte';
@@ -151,4 +158,13 @@ function listedJumpThreadIds(pane: ThreadPane | null): string[] {
 export function sidebarJumpThreadIds(pane: ThreadPane | null, groupAware = false): string[] {
   if (isSidebarCollapsed() && !isCompactLayout()) return listedJumpThreadIds(pane);
   return getSidebarJumpThreadIds(undefined, groupAware);
+}
+
+/** A group-aware jump unfolds a folded picked group first, so its rows (and pills) render. */
+export async function unfoldPickedJumpGroup(): Promise<void> {
+  if (isSidebarCollapsed() && !isCompactLayout()) return;
+  const groupId = getPickedJumpGroup();
+  if (groupId === null || isGroupExpanded(groupId)) return;
+  toggleGroup(groupId);
+  await tick();
 }

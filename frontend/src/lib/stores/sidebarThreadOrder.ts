@@ -1,3 +1,5 @@
+import { createStore } from '../utils/store.svelte';
+
 /**
  * Sidebar navigation order is owned by the rendered sidebar tree: it already
  * accounts for project grouping, collapsed active-thread pins, filters, and
@@ -16,17 +18,41 @@ export function getVisibleSidebarThreadIds(
 
 export const SIDEBAR_JUMP_LIMIT = 9;
 
+const store = createStore();
+// A clicked group header, and the thread open at that click.
+const pickedGroup = store.value<{ groupId: string; threadId: string | null } | null>(() => null);
+
+/** A group header click: its group leads group-aware jumps until another thread opens. */
+export function pickJumpGroup(groupId: string, openThreadId: string | null): void {
+  pickedGroup.current = { groupId, threadId: openThreadId };
+}
+
+/** The focused pane's thread changed; opening any other thread drops the pick. */
+export function noteFocusedThread(threadId: string | null): void {
+  if (pickedGroup.current && pickedGroup.current.threadId !== threadId) pickedGroup.current = null;
+}
+
+/** The picked group while its header is rendered (a deleted group drops out). */
+export function getPickedJumpGroup(
+  root: ParentNode | null = typeof document === 'undefined' ? null : document,
+): string | null {
+  const id = pickedGroup.current?.groupId ?? null;
+  if (id === null || !root) return null;
+  const headers = root.querySelectorAll<HTMLElement>('[data-sidebar-group-id]');
+  return Array.from(headers).some((el) => el.dataset.sidebarGroupId === id) ? id : null;
+}
+
 /**
  * Numbered jumps count only front-burner pin targets, across projects.
- * `groupAware`: while the active thread sits in a group, they count that
- * group's rendered rows instead.
+ * `groupAware`: they count the rendered rows of the picked group (a clicked
+ * header), else of the active thread's group, when there is one.
  */
 export function getSidebarJumpThreadIds(
   root: ParentNode | null = typeof document === 'undefined' ? null : document,
   groupAware = false,
 ): string[] {
   if (!root) return [];
-  const groupId = groupAware ? activeGroupId(root) : null;
+  const groupId = groupAware ? getPickedJumpGroup(root) ?? activeGroupId(root) : null;
   const rows = groupId === null
     ? root.querySelectorAll<HTMLElement>('[data-sidebar-thread-id][data-sidebar-jump-target]')
     : groupRows(root, groupId);

@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getSidebarJumpThreadIds, getVisibleSidebarThreadIds } from './sidebarThreadOrder';
+import {
+  getPickedJumpGroup,
+  getSidebarJumpThreadIds,
+  getVisibleSidebarThreadIds,
+  noteFocusedThread,
+  pickJumpGroup,
+} from './sidebarThreadOrder';
 
 afterEach(() => { document.body.innerHTML = ''; });
 
@@ -74,6 +80,43 @@ describe('group-aware jumps', () => {
     document.body.innerHTML = sidebar('pin-a');
     expect(getSidebarJumpThreadIds(document, true)).toEqual(['pin-a', 'pin-b']);
     document.body.innerHTML = sidebar(null);
+    expect(getSidebarJumpThreadIds(document, true)).toEqual(['pin-a', 'pin-b']);
+  });
+
+  it('setting on: a clicked group header leads, even over the open thread in another group', () => {
+    document.body.innerHTML = sidebar('pin-a');
+    pickJumpGroup('old', 'pin-a');
+    expect(getPickedJumpGroup()).toBe('old');
+    expect(getSidebarJumpThreadIds(document, true)).toEqual(['old-1', 'old-2', 'old-3']);
+    expect(getSidebarJumpThreadIds(document, false)).toEqual(['pin-a', 'pin-b']);
+
+    document.body.innerHTML = sidebar('old-2');
+    pickJumpGroup('new', 'old-2');
+    expect(getSidebarJumpThreadIds(document, true)).toEqual(['new-1']);
+  });
+
+  it('setting on: switching headers moves the pick to the last one clicked', () => {
+    document.body.innerHTML = sidebar(null);
+    pickJumpGroup('old', null);
+    pickJumpGroup('new', null);
+    expect(getSidebarJumpThreadIds(document, true)).toEqual(['new-1']);
+  });
+
+  it('opening another thread drops the pick; the same thread keeps it', () => {
+    document.body.innerHTML = sidebar('pin-a');
+    pickJumpGroup('new', 'pin-a');
+    noteFocusedThread('pin-a');
+    expect(getPickedJumpGroup()).toBe('new');
+
+    noteFocusedThread('pin-b');
+    expect(getPickedJumpGroup()).toBeNull();
+    expect(getSidebarJumpThreadIds(document, true)).toEqual(['pin-a', 'pin-b']);
+  });
+
+  it('ignores a pick whose header is no longer rendered', () => {
+    document.body.innerHTML = sidebar('pin-a');
+    pickJumpGroup('gone', 'pin-a');
+    expect(getPickedJumpGroup()).toBeNull();
     expect(getSidebarJumpThreadIds(document, true)).toEqual(['pin-a', 'pin-b']);
   });
 

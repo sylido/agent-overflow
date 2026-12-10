@@ -22,7 +22,8 @@ import { registerCommand } from '../../lib/stores/commandRegistry.svelte';
 import { getCompactScreen, setCompactLayoutForTest, showCompactThread } from '../../lib/stores/layoutMode.svelte';
 import { setThreadFilterQuery } from '../../lib/stores/threadFilter.svelte';
 import { isSidebarCollapsed, setSidebarCollapsed } from '../../lib/stores/sidebarLayout.svelte';
-import { getSidebarJumpThreadIds } from '../../lib/stores/sidebarThreadOrder';
+import { getPickedJumpGroup, getSidebarJumpThreadIds } from '../../lib/stores/sidebarThreadOrder';
+import { isGroupExpanded } from '../../lib/stores/sidebar.svelte';
 import { sidebarJumpThreadIds } from '../../lib/components/sidebar/sidebarListing';
 import { setEntryExpanded } from '../../lib/stores/sidebarEntryContinuity.svelte';
 import { updateSetting } from '../../lib/stores/settings.svelte';
@@ -320,6 +321,69 @@ describe('App integration — keybindings + palette', () => {
     expect(pane.thread?.id).toBe('o-3');
     await jump('1');
     await waitFor(() => expect(pane.thread?.id).toBe('o-1'));
+  });
+
+  it('a clicked group header picks its group for jumps until another thread opens', async () => {
+    const groups: ThreadGroup[] = ['g-old', 'g-new'].map((id) => (
+      { id, projectId: 'proj-int', name: id, createdAt: 0, updatedAt: 0 }));
+    const threads: Thread[] = [
+      makeIntegrationThread({ id: 'pin-a', title: 'Pinned A', pinnedAt: 1, updatedAt: 500 }),
+      makeIntegrationThread({ id: 'o-1', title: 'Old One', groupId: 'g-old', updatedAt: 300 }),
+      makeIntegrationThread({ id: 'o-2', title: 'Old Two', groupId: 'g-old', updatedAt: 200 }),
+      makeIntegrationThread({ id: 'n-1', title: 'New One', groupId: 'g-new', updatedAt: 100 }),
+    ];
+    const rendered = await mountBareApp(threads, undefined, groups);
+    await waitForThreadStore(threads.length);
+    await loadKeybindingsFromMock([
+      { key: 'mod+1', command: 'thread.jump.1' },
+      { key: 'mod+2', command: 'thread.jump.2' },
+    ]);
+    async function jump(key: string) {
+      await fireEvent.keyDown(window, { key, metaKey: true });
+      await fireEvent.keyDown(window, { key, ctrlKey: true });
+      await flush(15);
+    }
+    async function clickHeader(groupId: string) {
+      const header = document.querySelector<HTMLElement>(`[data-testid="thread-group-row"][data-sidebar-group-id="${groupId}"]`);
+      await fireEvent.click(header!);
+      await flush(15);
+    }
+    const paneMod = await import('../../lib/stores/panes.svelte');
+    const pane = paneMod.ensureMainPane();
+    await jump('1');
+    await waitFor(() => expect(pane.thread?.id).toBe('pin-a'));
+
+    // Off: a header click folds the group and the jumps keep the pins.
+    await clickHeader('g-old');
+    expect(isGroupExpanded('g-old')).toBe(false);
+    await jump('2');
+    expect(pane.thread?.id).toBe('pin-a');
+    expect(isGroupExpanded('g-old')).toBe(false);
+
+    // On: the folded picked group unfolds on the first jump, so keys match its rows.
+    await updateSetting('groupAwareThreadJump', true);
+    await clickHeader('g-old');
+    await clickHeader('g-old');
+    expect(isGroupExpanded('g-old')).toBe(false);
+    await jump('2');
+    await waitFor(() => expect(pane.thread?.id).toBe('o-2'));
+    expect(isGroupExpanded('g-old')).toBe(true);
+
+    // Another header takes over.
+    await clickHeader('g-new');
+    expect(getPickedJumpGroup()).toBe('g-new');
+    await jump('1');
+    await waitFor(() => expect(pane.thread?.id).toBe('n-1'));
+
+    // Opening a thread outside drops the pick; pin-a is in no group, so the pins count again.
+    await clickHeader('g-old');
+    await fireEvent.click(rendered.getAllByText('Pinned A')[0]);
+    await flush(15);
+    await waitFor(() => expect(pane.thread?.id).toBe('pin-a'));
+    expect(getPickedJumpGroup()).toBeNull();
+    expect(getSidebarJumpThreadIds(document, true)).toEqual(['pin-a']);
+    await jump('2');
+    expect(pane.thread?.id).toBe('pin-a');
   });
 
   it('a collapsed sidebar numbers the same pins the expanded sidebar renders', async () => {

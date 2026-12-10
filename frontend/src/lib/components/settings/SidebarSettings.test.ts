@@ -42,9 +42,10 @@ describe('Sidebar settings', () => {
     expect(getSettings().autoPinNewThreads).toBe(true);
   });
 
-  it('defaults group-aware number jumps off and saves the switch locally', async () => {
+  it('defaults Thread Group Quick Switch off and saves the switch locally', async () => {
     const view = render(SidebarSettings);
-    const toggle = view.getByRole('switch', { name: 'Toggle Group-Aware Number Jumps' });
+    expect(view.getByText('Thread Group Quick Switch')).toBeTruthy();
+    const toggle = view.getByRole('switch', { name: 'Toggle Thread Group Quick Switch' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect(getSettings().groupAwareThreadJump).toBe(false);
     await fireEvent.click(toggle);

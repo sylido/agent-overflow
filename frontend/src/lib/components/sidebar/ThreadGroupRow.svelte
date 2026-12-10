@@ -3,6 +3,7 @@
   import type { ThreadPane } from '../../stores/thread.svelte';
   import type { ThreadGroup } from '../../types/models';
   import { toggleGroup } from '../../stores/sidebar.svelte';
+  import { pickJumpGroup } from '../../stores/sidebarThreadOrder';
   import { consumePendingGroupRename } from '../../stores/threadGroups.svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Plus from '@lucide/svelte/icons/plus';
@@ -138,6 +139,7 @@
   function toggleExpansion(): void {
     if (editing) return;
     toggleGroup(group.id);
+    pickJumpGroup(group.id, pane?.thread?.id ?? null);
   }
 
   function handleChevronClick(e: MouseEvent): void {
